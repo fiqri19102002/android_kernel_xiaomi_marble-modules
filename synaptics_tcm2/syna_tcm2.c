@@ -77,6 +77,8 @@ static unsigned char custom_touch_format[] = {
 #define RESET_ON_RESUME_DELAY_MS (100)
 #endif
 
+#define DEV_PROBE_DELAY_US (200)
+
 /* The delayed time when doing power mode switching */
 #define DEV_POWER_SWITCHING_DELAY_MS (100)
 
@@ -1617,6 +1619,23 @@ static void syna_dev_kref_release(struct kref *kref)
 
 	complete(&tcm->dev_released);
 }
+
+/*
+ * Work function to run syna_dev_resume() in the system workqueue context,
+ * so that the panel notifier (kthread) is not blocked.
+ *
+ * param
+ *    [ in] work: pointer to the resume work
+ *
+ * return
+ *    void.
+ */
+static void syna_dev_resume_work_func(struct work_struct *work)
+{
+	struct syna_tcm *tcm = container_of(work, struct syna_tcm, resume_work);
+
+	syna_dev_resume(&tcm->pdev->dev);
+}
 #endif
 
 #if defined(CONFIG_DRM)
@@ -1661,13 +1680,15 @@ static void syna_panel_notifier_callback(enum panel_event_notifier_tag tag,
 	case DRM_PANEL_EVENT_UNBLANK:
 		if (!notification->notif_data.early_trigger) {
 			LOGD("DRM_PANEL_EVENT_UNBLANK\n");
-			syna_dev_resume(&tcm->pdev->dev);
+			schedule_work(&tcm->resume_work);
 		}
 		break;
 
 	case DRM_PANEL_EVENT_BLANK:
 		if (notification->notif_data.early_trigger) {
 			LOGD("DRM_PANEL_EVENT_BLANK (early_trigger)\n");
+			/* Make sure a pending resume does not run after suspend */
+			cancel_work_sync(&tcm->resume_work);
 			syna_dev_suspend(&tcm->pdev->dev);
 		}
 		break;
@@ -1750,6 +1771,10 @@ static int syna_ts_suspend_helper(void *data)
 	if (!tcm || !tcm->init_done)
 		return 0;
 
+#if defined(CONFIG_DRM)
+	/* Make sure a pending resume does not run after suspend */
+	cancel_work_sync(&tcm->resume_work);
+#endif
 	return syna_dev_suspend(&tcm->pdev->dev);
 }
 
@@ -1763,7 +1788,12 @@ static int syna_ts_resume_helper(void *data)
 	if (!tcm || !tcm->init_done)
 		return 0;
 
+#if defined(CONFIG_DRM)
+	schedule_work(&tcm->resume_work);
+	return 0;
+#else
 	return syna_dev_resume(&tcm->pdev->dev);
+#endif
 }
 
 /*
@@ -2516,13 +2546,14 @@ static int syna_dev_probe(struct platform_device *pdev)
 
 	tcm = syna_pal_mem_alloc(1, sizeof(struct syna_tcm));
 	if (!tcm) {
-		if (++tcm_alloc_retry >= 3) {
+		if (++tcm_alloc_retry >= 5) {
 			LOGE("Fail to create the handle of syna_tcm, already retried %d times\n",
 				tcm_alloc_retry);
 			return -ENOMEM;
 		}
-		LOGW("Fail to create the handle of syna_tcm, try it later (%d/3)\n",
+		LOGW("Fail to create the handle of syna_tcm, try it later (%d/5)\n",
 			tcm_alloc_retry);
+		syna_pal_sleep_us(DEV_PROBE_DELAY_US);
 		return -EPROBE_DEFER;
 	}
 	tcm_alloc_retry = 0;
@@ -2548,6 +2579,7 @@ static int syna_dev_probe(struct platform_device *pdev)
 #if defined(CONFIG_DRM)
 	kref_init(&tcm->dev_kref);
 	init_completion(&tcm->dev_released);
+	INIT_WORK(&tcm->resume_work, syna_dev_resume_work_func);
 #endif
 
 	/* allocate the TouchComm device handle */
@@ -2764,6 +2796,10 @@ static int syna_dev_remove(struct platform_device *pdev)
 		qts_client_unregister();
 		mutex_destroy(&tcm->tui_transition_lock);
 	}
+
+#if defined(CONFIG_DRM)
+	cancel_work_sync(&tcm->resume_work);
+#endif
 
 #if defined(ENABLE_DISP_NOTIFIER)
 #if defined(USE_DRM_BRIDGE)

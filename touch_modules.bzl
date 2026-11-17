@@ -248,3 +248,37 @@ module_entry(
     ],
     deps = ["qts"],
 )
+
+#define ddk_module() for ilitek
+module_entry(
+    name = "ilitek",
+    config_option = "CONFIG_TOUCHSCREEN_ILITEK_V3",
+
+    srcs = [
+            "il7807s_touch/ilitek_v3.c",
+            "il7807s_touch/ilitek_v3_i2c.c",
+            "il7807s_touch/ilitek_v3_qcom.c",
+            "il7807s_touch/ilitek_v3_ic.c",
+            "il7807s_touch/ilitek_v3_touch.c",
+            "il7807s_touch/ilitek_v3_mp.c",
+            "il7807s_touch/ilitek_v3_flash.c",
+            "il7807s_touch/ilitek_v3_node.c"
+    ],
+)
+
+#define ddk_module() for hynitron_touch
+module_entry(
+    name = "hynitron_touch",
+    config_option = "CONFIG_TOUCHSCREEN_HYNITRON",
+    srcs = [
+            "hyn_driver_release_qm/hyn_core.c",
+            "hyn_driver_release_qm/hyn_lib/hyn_i2c.c",
+            "hyn_driver_release_qm/hyn_lib/hyn_spi.c",
+            "hyn_driver_release_qm/hyn_lib/hyn_ts_ext.c",
+            "hyn_driver_release_qm/hyn_lib/hyn_fs_node.c",
+            "hyn_driver_release_qm/hyn_lib/hyn_tool.c",
+            "hyn_driver_release_qm/hyn_lib/hyn_gesture.c",
+            "hyn_driver_release_qm/hyn_lib/hyn_prox.c",
+            "hyn_driver_release_qm/hyn_chips/hyn_cst923xx.c"
+    ],
+)

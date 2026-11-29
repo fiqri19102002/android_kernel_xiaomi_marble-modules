@@ -309,6 +309,8 @@ struct dsi_panel {
 	bool underflow_black;
 
 	bool disable_dimming_bl;
+
+	bool fps_gamma_post_kickoff;
 };
 
 static inline bool dsi_panel_ulps_feature_enabled(struct dsi_panel *panel)
@@ -339,6 +341,8 @@ static inline bool dsi_panel_is_type_oled(struct dsi_panel *panel)
 void dsi_panel_esd_irq_ctrl(struct dsi_panel *panel, bool enable);
 
 bool dsi_panel_has_fps_gamma(struct dsi_panel *panel);
+
+bool dsi_panel_fps_gamma_post_kickoff(struct dsi_panel *panel);
 
 void dsi_panel_fps_gamma(struct dsi_panel *panel);
 

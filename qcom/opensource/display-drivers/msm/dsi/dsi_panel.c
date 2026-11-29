@@ -2388,6 +2388,9 @@ static int dsi_panel_parse_misc_features(struct dsi_panel *panel)
 	panel->underflow_black = utils->read_bool(utils->data,
 			"mi,underflow-color-black");
 
+	panel->fps_gamma_post_kickoff = utils->read_bool(utils->data,
+			"mi,fps-gamma-post-kickoff");
+
 	return 0;
 }
 
@@ -3816,6 +3819,11 @@ bool dsi_panel_has_fps_gamma(struct dsi_panel *panel)
 
 	return type != DSI_CMD_SET_MAX &&
 			panel->cur_mode->priv_info->cmd_sets[type].count;
+}
+
+bool dsi_panel_fps_gamma_post_kickoff(struct dsi_panel *panel)
+{
+	return panel && panel->fps_gamma_post_kickoff;
 }
 
 /* Called with panel_lock held, after switching the video mode refresh rate */

@@ -10,6 +10,7 @@
 #include <linux/err.h>
 #include <linux/version.h>
 #include <linux/ktime.h>
+#include <video/mipi_display.h>
 
 #include "msm_drv.h"
 #include "sde_connector.h"
@@ -687,6 +688,7 @@ static void dsi_display_set_cmd_tx_ctrl_flags(struct dsi_display *display,
 	struct mipi_dsi_msg *msg = &cmd->msg;
 	u32 flags = 0;
 	int i = 0;
+	u8 *buf = NULL;
 
 	m_ctrl = &display->ctrl[display->clk_master_idx];
 	display_for_each_ctrl(i, display) {
@@ -756,6 +758,10 @@ static void dsi_display_set_cmd_tx_ctrl_flags(struct dsi_display *display,
 				flags |= DSI_CTRL_CMD_ASYNC_WAIT;
 		if (msg->flags & MIPI_DSI_MSG_ASYNC_OVERRIDE)
 				flags |= DSI_CTRL_CMD_ASYNC_WAIT;
+
+		buf = (u8 *)msg->tx_buf;
+		if (buf && buf[0] == MIPI_DCS_SET_DISPLAY_BRIGHTNESS)
+			flags |= DSI_CTRL_CMD_ASYNC_WAIT;
 	}
 
 	cmd->ctrl_flags |= flags;

@@ -49,6 +49,8 @@ static struct dsi_display_boot_param boot_displays[MAX_DSI_ACTIVE_DISPLAY] = {
 
 static void dsi_display_panel_id_notification(struct dsi_display *display);
 
+static void dsi_display_notify_dbv(struct dsi_display *display, u32 value);
+
 static const struct of_device_id dsi_display_dt_match[] = {
 	{.compatible = "qcom,dsi-display"},
 	{}
@@ -275,6 +277,8 @@ int dsi_display_set_backlight(struct drm_connector *connector,
 	rc = dsi_panel_set_backlight(panel, (u32)bl_temp);
 	if (rc)
 		DSI_ERR("unable to set backlight\n");
+	else
+		dsi_display_notify_dbv(dsi_display, (u32)bl_temp);
 
 error:
 	mutex_unlock(&panel->panel_lock);
@@ -1350,10 +1354,10 @@ static void dsi_display_notify_panel_power_state(
 {
 	bool changed;
 
-	mutex_lock(&display->panel_power_state_lock);
+	mutex_lock(&display->display_state_lock);
 	changed = display->panel_power_state != value;
 	display->panel_power_state = value;
-	mutex_unlock(&display->panel_power_state_lock);
+	mutex_unlock(&display->display_state_lock);
 
 	if (changed)
 		sysfs_notify(&display->pdev->dev.kobj, NULL,
@@ -1366,17 +1370,46 @@ static ssize_t panel_power_state_show(struct device *dev,
 	struct dsi_display *display = dev_get_drvdata(dev);
 	u32 value;
 
-	mutex_lock(&display->panel_power_state_lock);
+	mutex_lock(&display->display_state_lock);
 	value = display->panel_power_state;
-	mutex_unlock(&display->panel_power_state_lock);
+	mutex_unlock(&display->display_state_lock);
+
+	return sysfs_emit(buf, "%u\n", value);
+}
+
+static void dsi_display_notify_dbv(struct dsi_display *display,
+		u32 value)
+{
+	bool changed;
+
+	mutex_lock(&display->display_state_lock);
+	changed = display->dbv != value;
+	display->dbv = value;
+	mutex_unlock(&display->display_state_lock);
+
+	if (changed)
+		sysfs_notify(&display->pdev->dev.kobj, NULL, "dbv");
+}
+
+static ssize_t dbv_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	struct dsi_display *display = dev_get_drvdata(dev);
+	u32 value;
+
+	mutex_lock(&display->display_state_lock);
+	value = display->dbv;
+	mutex_unlock(&display->display_state_lock);
 
 	return sysfs_emit(buf, "%u\n", value);
 }
 
 static DEVICE_ATTR_RO(panel_power_state);
+static DEVICE_ATTR_RO(dbv);
 
 static struct attribute *dsi_display_state_attrs[] = {
 	&dev_attr_panel_power_state.attr,
+	&dev_attr_dbv.attr,
 	NULL,
 };
 
@@ -4343,7 +4376,7 @@ static int dsi_display_res_init(struct dsi_display *display)
 		display->hw_ownership = true;
 	}
 
-	mutex_init(&display->panel_power_state_lock);
+	mutex_init(&display->display_state_lock);
 
 	display->panel_power_state = SDE_MODE_DPMS_OFF;
 	if (sysfs_create_group(&display->pdev->dev.kobj,

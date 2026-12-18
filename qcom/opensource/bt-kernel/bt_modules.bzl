@@ -151,6 +151,6 @@ register_bt_modules(
     ],
     deps = [
         ":%b_btpower", ":%b_btfmcodec", ":btfmcodec_headers",
-        "//vendor/qcom/opensource/audio-kernel:audio_headers",
+        "//vendor/xiaomi/marble-modules/qcom/opensource/audio-kernel:audio_headers",
     ],
 )

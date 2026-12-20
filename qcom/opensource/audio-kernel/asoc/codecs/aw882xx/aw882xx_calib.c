@@ -34,6 +34,10 @@
 
 static bool is_single_cali; /*if mutli_dev cali false, single dev true*/
 
+static bool cali_enabled = false;
+module_param(cali_enabled, bool, 0644);
+MODULE_PARM_DESC(cali_enabled, "Enable aw882xx calibration (default: false)");
+
 static const char *cali_str[CALI_STR_MAX] = {"none", "start_cali", "cali_re",
 	"cali_f0", "store_re", "show_re", "show_r0", "show_cali_f0", "show_f0",
 	"show_te", "show_st", "dev_sel", "get_ver", "get_dev_num",
@@ -70,6 +74,9 @@ static int aw_cali_get_read_cali_re(struct aw_device *aw_dev, int32_t *cali_re,
 {
 	const struct firmware *fw = NULL;
 	loff_t pos = 0;
+
+	if (!cali_enabled)
+		return -EINVAL;
 
 	if (request_firmware(&fw, AWINIC_CALI_FILE, aw_dev->dev)) {
 		aw_pr_err("channel:%d open %s failed!\n",

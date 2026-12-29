@@ -320,7 +320,6 @@ static int brl_switch_report_rate(struct goodix_ts_core *cd, bool high)
 		goto exit;
 	}
 	ts_info("report rate switch: %s", high ? "480HZ" : "240HZ");
-	cd->high_report_rate = high;
 
 exit:
 	return ret;
